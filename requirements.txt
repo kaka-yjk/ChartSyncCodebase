@@ -1,0 +1,17 @@
+# Official model SDKs
+openai>=1.0.0
+google-genai>=1.0.0
+
+# Pipeline and evaluation
+Pillow>=10.0.0
+numpy>=1.24.0
+scikit-image>=0.22.0
+pydantic>=2.0.0
+tqdm>=4.66.0
+
+# Common dependencies used by source plotting programs in the construction stage
+matplotlib>=3.7.0
+seaborn>=0.13.0
+pandas>=2.0.0
+networkx>=3.0.0
+squarify>=0.4.3
