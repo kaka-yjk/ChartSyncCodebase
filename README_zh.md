@@ -273,7 +273,9 @@ python evaluate_chartsync_metrics.py \
 
 ## 引用
 
-None。最终 BibTeX 条目将在预印本上线后补充。基准数据集已发布在 [Hugging Face 上的 JiakangYu/ChartSync](https://huggingface.co/datasets/JiakangYu/ChartSync)。
+预印本：[ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing（arXiv:2607.10301）](https://arxiv.org/abs/2607.10301)。
+
+BibTeX 条目将在后续补充。基准数据集已发布在 [Hugging Face 上的 JiakangYu/ChartSync](https://huggingface.co/datasets/JiakangYu/ChartSync)。
 
 ## 许可
 

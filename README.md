@@ -273,7 +273,9 @@ Provider-side aliases and model versions can change. Use the listed snapshots/mo
 
 ## Citation
 
-None. A BibTeX entry will be added after the preprint is available. The benchmark data are available at [JiakangYu/ChartSync on Hugging Face](https://huggingface.co/datasets/JiakangYu/ChartSync).
+Preprint: [ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing (arXiv:2607.10301)](https://arxiv.org/abs/2607.10301).
+
+A BibTeX entry will be added later. The benchmark data are available at [JiakangYu/ChartSync on Hugging Face](https://huggingface.co/datasets/JiakangYu/ChartSync).
 
 ## License
 
