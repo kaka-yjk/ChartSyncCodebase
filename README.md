@@ -1,10 +1,12 @@
 # ChartSync
 
-Official code for **ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing**.
+Official code for 《**ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing**》.
 
 中文版本：[README_zh.md](README_zh.md)
 
 Benchmark data: [JiakangYu/ChartSync on Hugging Face](https://huggingface.co/datasets/JiakangYu/ChartSync).
+
+Preprint: [ChartSync (arXiv:2607.10301)](https://arxiv.org/abs/2607.10301).
 
 ChartSync evaluates chart image editing under both text-only edits and visuo-logical cascading edits (VLCE), where a textual value change must be synchronized with the corresponding chart geometry. The released benchmark contains 870 expert-validated triplets across nine chart families: 635 text-only samples and 235 VLCE samples.
 
@@ -273,9 +275,14 @@ Provider-side aliases and model versions can change. Use the listed snapshots/mo
 
 ## Citation
 
-Preprint: [ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing (arXiv:2607.10301)](https://arxiv.org/abs/2607.10301).
-
-A BibTeX entry will be added later. The benchmark data are available at [JiakangYu/ChartSync on Hugging Face](https://huggingface.co/datasets/JiakangYu/ChartSync).
+```bibtex
+@article{yu2026chartsync,
+  title={ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing},
+  author={Yu, Jiakang and Chai, Yixuan and Wang, Tianci and Jin, Rihui and Xu, Guangkai and Deng, Hongtao and Zhu, Xun and Gao, Wang and Guo, Xinrun and Wu, Haipang},
+  journal={arXiv preprint arXiv:2607.10301},
+  year={2026}
+}
+```
 
 ## License
 
