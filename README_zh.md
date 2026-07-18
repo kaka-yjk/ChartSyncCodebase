@@ -6,6 +6,8 @@ English version: [README.md](README.md)
 
 基准数据集：[Hugging Face 上的 JiakangYu/ChartSync](https://huggingface.co/datasets/JiakangYu/ChartSync)。
 
+预印本：[ChartSync（arXiv:2607.10301）](https://arxiv.org/abs/2607.10301)。
+
 ChartSync 用于评测图表图像编辑：既覆盖仅修改文本的编辑，也覆盖视觉—逻辑级联编辑（VLCE）。后者要求在修改文本数值时，同步修改相应图表的几何形状。发布的基准集包含 870 个经专家验证的三元组，覆盖九类图表：635 个纯文本样本和 235 个 VLCE 样本。
 
 本仓库提供公开的数据构建、推理、OCR 和评测流程，并使用 OpenAI 与 Google 的官方 SDK。
@@ -273,9 +275,14 @@ python evaluate_chartsync_metrics.py \
 
 ## 引用
 
-预印本：[ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing（arXiv:2607.10301）](https://arxiv.org/abs/2607.10301)。
-
-BibTeX 条目将在后续补充。基准数据集已发布在 [Hugging Face 上的 JiakangYu/ChartSync](https://huggingface.co/datasets/JiakangYu/ChartSync)。
+```bibtex
+@article{yu2026chartsync,
+  title={ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing},
+  author={Yu, Jiakang and Chai, Yixuan and Wang, Tianci and Jin, Rihui and Xu, Guangkai and Deng, Hongtao and Zhu, Xun and Gao, Wang and Guo, Xinrun and Wu, Haipang},
+  journal={arXiv preprint arXiv:2607.10301},
+  year={2026}
+}
+```
 
 ## 许可
 
