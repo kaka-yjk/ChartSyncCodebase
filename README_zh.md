@@ -83,7 +83,7 @@ $env:OPENAI_API_KEY = "..."
 $env:GEMINI_API_KEY = "..."
 ```
 
-阶段 1、阶段 2、GT OCR/锚点生成、GPT Image 2 推理、评测中的 OCR 和 OpenAI 判分均需要 `OPENAI_API_KEY`。仅运行 Gemini 基线或 Gemini 判分时需要 `GEMINI_API_KEY`。服务商请求可能产生费用。
+默认评测需要同时配置 `OPENAI_API_KEY` 和 `GEMINI_API_KEY`，分别用于 GPT-5.4 OCR 和 Gemini 3.1 Pro 判分。阶段 1、阶段 2、GT OCR/锚点生成、GPT Image 2 推理和可选的 OpenAI 判分也需要 OpenAI 密钥。Gemini 基线使用 Gemini 密钥。服务商请求可能产生费用。
 
 ## A. 构建 ChartSync 风格的数据集
 
@@ -191,7 +191,7 @@ python extract_gt_full_ocr.py \
   --output outputs/gt_full_ocr_cache.json
 ```
 
-新的全图 OCR 缓存以 `image_id` 作为键，因此可跨机器使用。
+新的全图 OCR 缓存以 `image_id` 作为键，因此可跨机器使用。提取脚本会跳过无效响应，若仍有 GT 条目缺失则以错误状态退出。再次运行即可重试缺失或无效的条目。
 
 ## C. 运行基线模型推理
 
@@ -224,7 +224,7 @@ python evaluate_chartsync_metrics.py \
   --gt_anchors_cache outputs/gt_anchors_cache.json \
   --gt_ocr_cache outputs/gt_full_ocr_cache.json \
   --ocr_model gpt-5.4 \
-  --judge_model gpt-5.4 \
+  --judge_model gemini-3.1-pro-preview \
   --skip_existing \
   --require_complete
 ```
@@ -255,11 +255,15 @@ python evaluate_chartsync_metrics.py \
 
 目标布局 IoU 只作为每条记录 `diagnostics` 中的调试信息；**不**计入 `VLM Avg`、`Overall` 或任何论文结果字段。评测器会把缺少的原图/GT/预测图、分辨率不一致和格式错误的判分响应记录为失败，而不会静默跳过。只有当 `Coverage` 表明全部请求样本均已评分时，结果才可作为论文分数报告（完整发布集：总计 870 个样本、其中 235 个 VLCE 样本）。
 
+若 OCR 请求失败、响应格式错误或 GT 识别文本为空，该样本不计分，全数据集的 `Overall` 为 `null`。当 GT 含有文字且预测图的 OCR 返回有效空列表（`{"items":[]}`）时，该样本的 OCR F1 为 0。
+
+`--skip_existing` 会重试失败的样本。若旧结果生成于引入 OCR 校验之前，或更改了判分模型或 OCR 配置，请使用新的 `--output_file`。
+
 `--disable_vlm_judge` 只产生客观指标诊断，不能给出可与论文比较的 `VLM Avg` 或 `Overall`。
 
 ## 可复现性设置
 
-提示词正文保留在 `phase1_chart_prompts.py` 和 `phase2_code_edit_prompts.py` 中；OCR、锚点和 VLM 判分提示词保留在各自脚本中。
+构建数据集的提示词位于 `phase1_chart_prompts.py` 和 `phase2_code_edit_prompts.py`。全图 OCR 共用的提示词位于 `ocr_utils.py`，锚点和 VLM 判分提示词保留在各自脚本中。
 
 | 组件 | 模型 | 设置 |
 | --- | --- | --- |
@@ -267,7 +271,7 @@ python evaluate_chartsync_metrics.py \
 | 阶段 2 规划器 | `gpt-5.4` | temperature `0.2`；最多 2 轮 |
 | 阶段 2 验证器 | `gpt-5.4` | temperature `0.1`；修复 temperature `0.0`；历史 `--max_tokens 2048` |
 | GT 锚点提取和 OCR | `gpt-5.4` | temperature `0.0` |
-| 评测判分器 | `gpt-5.4` | temperature `0.1` |
+| 评测判分器 | `gemini-3.1-pro-preview` | temperature `0.1` |
 | GPT Image 2 基线 | `gpt-image-2-2026-04-21` | Table 2 的模型快照 |
 | Gemini 3 Pro Image 基线 | `gemini-3-pro-image` | temperature `1`、`max_output_tokens=32768`、`top_p=0.95`、图像与文本响应模态、四项安全阈值均为 `OFF` |
 

@@ -24,6 +24,10 @@ from skimage.metrics import structural_similarity
 
 from openai_api_client import FlushOpenAI
 from gemini_api_client import GeminiVLMClient
+from ocr_utils import (
+    OCR_MODEL, OCR_TEMPERATURE, OCRFailure, build_full_ocr_prompt,
+    lookup_gt_ocr_cache as _lookup_gt_ocr_cache, parse_ocr_response,
+)
 
 LOGGER = logging.getLogger("evaluate_chartsync_metrics")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -164,75 +168,6 @@ def normalize_text(s: str) -> str:
     return "".join((s or "").split()).lower()
 
 
-def _coerce_bbox(value: Any) -> Optional[List[int]]:
-    if not isinstance(value, (list, tuple)) or len(value) != 4:
-        return None
-    try:
-        box = [int(round(float(v))) for v in value]
-    except Exception:
-        return None
-    x1, y1, x2, y2 = box
-    if x2 <= x1 or y2 <= y1:
-        return None
-    return [max(0, min(1000, x1)), max(0, min(1000, y1)), max(0, min(1000, x2)), max(0, min(1000, y2))]
-
-
-def _parse_ocr_items(raw: Any) -> List[Dict[str, Any]]:
-    items: List[Dict[str, Any]] = []
-
-    def add_item(text: Any, bbox: Any) -> None:
-        txt = str(text or "").strip()
-        box = _coerce_bbox(bbox)
-        if not txt:
-            return
-        if not box:
-            box = [0, 0, 1000, 1000]
-        items.append({"text": txt, "bbox": box})
-
-    candidates: List[Any] = []
-    if isinstance(raw, dict):
-        if isinstance(raw.get("items"), list):
-            candidates = raw["items"]
-        elif isinstance(raw.get("results"), list):
-            candidates = raw["results"]
-        elif isinstance(raw.get("ocr"), list):
-            candidates = raw["ocr"]
-        elif isinstance(raw.get("text_blocks"), list):
-            candidates = raw["text_blocks"]
-        elif isinstance(raw.get("text"), str):
-            add_item(raw.get("text"), [0, 0, 1000, 1000])
-            return items
-    elif isinstance(raw, list):
-        candidates = raw
-
-    for c in candidates:
-        if isinstance(c, dict):
-            add_item(
-                c.get("text") or c.get("ocr_text") or c.get("value"),
-                c.get("bbox") or c.get("box") or c.get("normalized_bbox"),
-            )
-        elif isinstance(c, str):
-            add_item(c, [0, 0, 1000, 1000])
-
-    return items
-
-
-def build_full_ocr_prompt() -> str:
-    return (
-        "You are an OCR engine for chart/document images.\n"
-        "Extract ALL visible text in the full image and provide each text with one normalized bbox.\n"
-        "Return ONLY a valid JSON object with this schema:\n"
-        "{\n"
-        '  "items": [\n'
-        '    {"text": "<detected text>", "bbox": [xmin, ymin, xmax, ymax]}\n'
-        "  ]\n"
-        "}\n"
-        "Rules:\n"
-        "- bbox is normalized to [0,1000].\n"
-        "- xmin < xmax, ymin < ymax.\n"
-        "- No markdown, no explanation.\n"
-    )
-
 class GPT54VLMClient:
     def __init__(self, model="gpt-5.4", temperature=0.1):
         self.model = model
@@ -312,32 +247,16 @@ class GPT54VLMClient:
         return asyncio.run(run())
 
 
-def run_full_ocr(client: GPT54VLMClient, image_path: Path, temperature: float) -> Dict[str, Any]:
-    prompt = build_full_ocr_prompt()
-    raw = client.chat_multimodal(
-        text_prompt=prompt,
-        image_paths=[image_path],
-        temperature=temperature,
-    )
-    parsed = client.extract_json(raw)
-    
-    if not parsed:
-        LOGGER.warning(f"VLM returned invalid JSON for OCR. Using empty list. Raw response: {raw}")
-        return {
-            "items": [],
-            "joined_text": "",
-            "raw": raw,
-        }
-
-    items = _parse_ocr_items(parsed)
-    items.sort(key=lambda x: (x["bbox"][1], x["bbox"][0]))
-    joined_text = "\n".join([x["text"] for x in items])
-
-    return {
-        "items": items,
-        "joined_text": joined_text,
-        "raw": parsed,
-    }
+def run_full_ocr(client, image_path: Path, temperature: float, *, ground_truth: bool = False) -> Dict[str, Any]:
+    try:
+        raw = client.chat_multimodal(
+            text_prompt=build_full_ocr_prompt(),
+            image_paths=[image_path],
+            temperature=temperature,
+        )
+    except Exception as exc:
+        raise OCRFailure(f"OCR request failed ({type(exc).__name__})") from exc
+    return parse_ocr_response(raw, ground_truth=ground_truth)
 
 
 def lcs_length(a: str, b: str) -> int:
@@ -365,9 +284,11 @@ def compute_ocr_f1(gt_text: str, pred_text: str) -> Dict[str, float]:
     gt_len = len(gt_norm)
     pred_len = len(pred_norm)
     
-    if gt_len == 0 and pred_len == 0:
-        return {"precision": 1.0, "recall": 1.0, "f1": 1.0, "matched_chars": 0.0, "gt_chars": 0.0, "pred_chars": 0.0}
-    elif gt_len == 0 or pred_len == 0:
+    # Every ChartSync reference contains text. A blank prediction can be real,
+    # but a blank reference cannot establish either a match or a mismatch.
+    if gt_len == 0:
+        raise OCRFailure("empty ground-truth transcription")
+    if pred_len == 0:
         return {"precision": 0.0, "recall": 0.0, "f1": 0.0, "matched_chars": 0.0, "gt_chars": float(gt_len), "pred_chars": float(pred_len)}
         
     matched = float(lcs_length(gt_norm, pred_norm))
@@ -520,16 +441,24 @@ def aggregate_records(records: List[Dict[str, Any]], expected_count: int) -> Dic
     text_only = [record for record in successful if _category_bucket(str(record.get("edit_category", ""))) == "Text_Only"]
     geometry = [record for record in successful if _category_bucket(str(record.get("edit_category", ""))) == "Geometry_Coupled"]
 
+    full = _paper_metric_summary(successful)
+    invalid_ocr = sum(r.get("reason") == "invalid_ocr_response" for r in records)
+    if invalid_ocr:
+        full["Overall"] = None
     return {
         "Metric Schema": "ChartSync paper, Section 3.4 (percentage scores in [0, 100])",
         "Coverage": {
             "Expected Samples": expected_count,
             "Scored Samples": len(successful),
             "Unscored Samples": expected_count - len(successful),
+            "Invalid OCR Responses": invalid_ocr,
+            "Blank Predictions (OCR)": sum(
+                r.get("diagnostics", {}).get("OCR", {}).get("pred_chars") == 0 for r in successful
+            ),
             "Text-Only Samples": len(text_only),
             "VLCE Samples": len(geometry),
         },
-        "Full Dataset": _paper_metric_summary(successful),
+        "Full Dataset": full,
         "Text Only": _paper_metric_summary(text_only),
         "Geometry Coupled": _paper_metric_summary(geometry),
     }
@@ -562,23 +491,6 @@ def validate_benchmark(tasks: Any) -> List[Dict[str, Any]]:
         suffix = "\n..." if len(errors) > 20 else ""
         raise ValueError(f"Invalid ChartSync benchmark:\n- {joined}{suffix}")
     return tasks
-
-
-def _lookup_gt_ocr_cache(cache: Dict[str, Any], image_id: str, gt_path: Path) -> Optional[Dict[str, Any]]:
-    """Read current image-id caches and legacy absolute-path caches."""
-    direct = cache.get(image_id)
-    if isinstance(direct, dict):
-        return direct
-
-    absolute = cache.get(str(gt_path.resolve()))
-    if isinstance(absolute, dict):
-        return absolute
-
-    legacy_suffix = f"/edited_images/{image_id}.png"
-    for key, value in cache.items():
-        if isinstance(value, dict) and str(key).replace("\\", "/").endswith(legacy_suffix):
-            return value
-    return None
 
 
 def _build_vlm_client(model: str, temperature: float):
@@ -640,13 +552,13 @@ def main() -> None:
     parser.add_argument("--pred_suffix", type=str, default=".png")
     parser.add_argument("--output_file", type=Path, default=None)
     parser.add_argument("--limit", type=int, default=0)
-    parser.add_argument("--judge_model", type=str, default="gpt-5.4", help="Model to use as VLM judge (for example, gpt-5.4).")
+    parser.add_argument("--judge_model", default="gemini-3.1-pro-preview", help="VLM judge (default: %(default)s).")
     parser.add_argument("--judge_temperature", type=float, default=0.1)
-    parser.add_argument("--ocr_model", type=str, default="gpt-5.4", help="OCR model used by the paper protocol.")
-    parser.add_argument("--vlm_model", type=str, default="gpt-5.4", help="Deprecated, use --judge_model")
+    parser.add_argument("--ocr_model", default=OCR_MODEL, help="Full-image OCR model (default: %(default)s).")
+    parser.add_argument("--vlm_model", type=str, help="Deprecated, use --judge_model")
     parser.add_argument("--vlm_temperature", type=float, default=0.1, help="Deprecated, use --judge_temperature")
     parser.add_argument("--disable_vlm_judge", action="store_true")
-    parser.add_argument("--ocr_temperature", type=float, default=0.0)
+    parser.add_argument("--ocr_temperature", type=float, default=OCR_TEMPERATURE)
     parser.add_argument("--gt_anchors_cache", type=Path, default=Path("../ChartSync/gt_anchors_cache.json"))
     parser.add_argument("--gt_ocr_cache", type=Path, default=Path("../ChartSync/gt_full_ocr_cache.json"))
     parser.add_argument("--skip_existing", action="store_true", help="Skip already evaluated samples in output_file.")
@@ -711,17 +623,25 @@ def main() -> None:
     ocr_cache: Dict[str, Dict[str, Any]] = {}
     records_by_id: Dict[str, Dict[str, Any]] = {}
 
+    # Reuse scores only when the judge and OCR settings match.
+    run_config = {
+        "ocr_policy": "validated-v1",
+        "ocr_model": args.ocr_model,
+        "ocr_temperature": args.ocr_temperature,
+        "judge_model": args.judge_model if enable_vlm_judge else None,
+        "judge_temperature": args.judge_temperature if enable_vlm_judge else None,
+    }
+    LOGGER.info("Evaluation settings: %s", run_config)
     if args.skip_existing and args.output_file.exists():
-        try:
-            with open(args.output_file, "r", encoding="utf-8") as f:
-                existing_data = json.load(f)
-            for record in existing_data.get("records", []):
-                image_id = str(record.get("image_id", "")).strip()
-                if image_id:
-                    records_by_id[image_id] = record
-            LOGGER.info("Loaded %d existing records from %s", len(records_by_id), args.output_file)
-        except Exception as e:
-            LOGGER.error("Failed to load existing records: %s", e)
+        with open(args.output_file, "r", encoding="utf-8") as f:
+            existing_data = json.load(f)
+        if existing_data.get("run_config") != run_config:
+            raise SystemExit("Missing or incompatible run_config. Use a new --output_file to avoid mixing runs.")
+        for record in existing_data.get("records", []):
+            image_id = str(record.get("image_id", "")).strip()
+            if image_id:
+                records_by_id[image_id] = record
+        LOGGER.info("Loaded %d existing records from %s", len(records_by_id), args.output_file)
 
     args.output_file.parent.mkdir(parents=True, exist_ok=True)
 
@@ -735,6 +655,7 @@ def main() -> None:
     def flush_results() -> None:
         records = ordered_records()
         payload = {
+            "run_config": run_config,
             "summary": aggregate_records(records, expected_count=len(tasks)),
             "records": records,
         }
@@ -748,7 +669,7 @@ def main() -> None:
             args.skip_existing
             and existing_record is not None
             and existing_record.get("status") == "success"
-            and "OCR F1" in existing_record.get("metrics", {})
+            and existing_record.get("metrics", {}).get("OCR F1") is not None
         ):
             LOGGER.info("[%d/%d] skipping %s (already exists)", idx, len(tasks), image_id)
             continue
@@ -783,16 +704,28 @@ def main() -> None:
         LOGGER.info("[%d/%d] evaluating %s", idx, len(tasks), image_id)
         try:
             gt_key, pred_key = str(gt_path.resolve()), str(pred_path.resolve())
-            cached_gt_ocr = _lookup_gt_ocr_cache(gt_ocr_cache, image_id, gt_path)
-            if cached_gt_ocr is not None:
-                ocr_cache[gt_key] = cached_gt_ocr
-            if gt_key not in ocr_cache:
-                ocr_cache[gt_key] = run_full_ocr(ocr_client, gt_path, args.ocr_temperature)
+            role = "ground_truth"
+            try:
+                gt_ocr = _lookup_gt_ocr_cache(
+                    gt_ocr_cache, image_id, gt_path, args.ocr_model, args.ocr_temperature
+                )
+                if gt_ocr is None:
+                    gt_ocr = ocr_cache.get(gt_key)
+                    if not gt_ocr or not gt_ocr["joined_text"]:
+                        gt_ocr = run_full_ocr(ocr_client, gt_path, args.ocr_temperature, ground_truth=True)
+                ocr_cache[gt_key] = gt_ocr
+                role = "prediction"
+                if pred_key not in ocr_cache:
+                    ocr_cache[pred_key] = run_full_ocr(ocr_client, pred_path, args.ocr_temperature)
+                pred_ocr = ocr_cache[pred_key]
+            except OCRFailure as exc:
+                LOGGER.warning("[%s] %s OCR failed: %s", image_id, role, exc)
+                records_by_id[image_id] = make_failure_record(
+                    task, "invalid_ocr_response", role=role, error=str(exc)
+                )
+                flush_results()
+                continue
 
-            if pred_key not in ocr_cache:
-                ocr_cache[pred_key] = run_full_ocr(ocr_client, pred_path, args.ocr_temperature)
-
-            gt_ocr, pred_ocr = ocr_cache[gt_key], ocr_cache[pred_key]
             ocr_full = compute_ocr_f1(gt_ocr["joined_text"], pred_ocr["joined_text"])
             gt_anchors = gt_anchors_cache.get(image_id, [])
             target_layout = compute_multi_target_layout_metric(gt_anchors, pred_ocr["items"])

@@ -83,7 +83,7 @@ $env:OPENAI_API_KEY = "..."
 $env:GEMINI_API_KEY = "..."
 ```
 
-`OPENAI_API_KEY` is required for Phase 1, Phase 2, GT OCR/anchor generation, GPT Image 2 inference, OCR during evaluation, and OpenAI judging. `GEMINI_API_KEY` is required only for the Gemini baseline or Gemini judging. Provider requests may incur charges.
+Default evaluation requires both `OPENAI_API_KEY` for GPT-5.4 OCR and `GEMINI_API_KEY` for Gemini 3.1 Pro judging. The OpenAI key is also used for Phase 1, Phase 2, GT OCR/anchor generation, GPT Image 2 inference, and optional OpenAI judging. The Gemini baseline uses the Gemini key. Provider requests may incur charges.
 
 ## A. Construct a ChartSync-style dataset
 
@@ -191,7 +191,7 @@ python extract_gt_full_ocr.py \
   --output outputs/gt_full_ocr_cache.json
 ```
 
-New full-OCR caches use `image_id` keys and are portable across machines.
+New full-OCR caches use `image_id` keys and are portable across machines. Extraction skips invalid responses and exits with an error if any GT entries are missing. Rerun the command to retry missing or invalid entries.
 
 ## C. Run baseline inference
 
@@ -224,7 +224,7 @@ python evaluate_chartsync_metrics.py \
   --gt_anchors_cache outputs/gt_anchors_cache.json \
   --gt_ocr_cache outputs/gt_full_ocr_cache.json \
   --ocr_model gpt-5.4 \
-  --judge_model gpt-5.4 \
+  --judge_model gemini-3.1-pro-preview \
   --skip_existing \
   --require_complete
 ```
@@ -255,11 +255,15 @@ The evaluator implements the paper's aggregation exactly:
 
 The target-layout IoU calculation remains in each record's `diagnostics` for debugging only; it is **not** included in `VLM Avg`, `Overall`, or any paper-result field. The evaluator records missing source/GT/prediction files, resolution mismatches, and malformed judge outputs as failures instead of silently dropping them. A result can be reported as a paper score only when `Coverage` shows all requested samples scored (for the full release: 870 total and 235 VLCE samples).
 
+An OCR request failure, malformed response, or empty GT transcription leaves the sample unscored and the full dataset's `Overall` value at `null`. A valid empty prediction (`{"items":[]}`) scores zero for OCR F1 against a nonempty GT.
+
+`--skip_existing` retries failed samples. Use a new `--output_file` for results created before OCR validation or when changing judge or OCR settings.
+
 `--disable_vlm_judge` produces objective-only diagnostics, not paper-comparable `VLM Avg` or `Overall` values.
 
 ## Reproducibility settings
 
-Prompt bodies are retained in `phase1_chart_prompts.py` and `phase2_code_edit_prompts.py`; OCR, anchor, and VLM-judge prompts remain in their respective scripts.
+Construction prompts are in `phase1_chart_prompts.py` and `phase2_code_edit_prompts.py`. The shared full-image OCR prompt is in `ocr_utils.py`. The anchor and VLM judge prompts remain in their respective scripts.
 
 | Component | Model | Settings |
 | --- | --- | --- |
@@ -267,7 +271,7 @@ Prompt bodies are retained in `phase1_chart_prompts.py` and `phase2_code_edit_pr
 | Phase 2 planner | `gpt-5.4` | temperature `0.2`; at most 2 rounds |
 | Phase 2 validator | `gpt-5.4` | temperature `0.1`; repair temperature `0.0`; historical `--max_tokens 2048` |
 | GT anchor extraction and OCR | `gpt-5.4` | temperature `0.0` |
-| Evaluation judge | `gpt-5.4` | temperature `0.1` |
+| Evaluation judge | `gemini-3.1-pro-preview` | temperature `0.1` |
 | GPT Image 2 baseline | `gpt-image-2-2026-04-21` | Table 2 snapshot |
 | Gemini 3 Pro Image baseline | `gemini-3-pro-image` | temperature `1`, `max_output_tokens=32768`, `top_p=0.95`, image and text response modalities, four safety thresholds `OFF` |
 
