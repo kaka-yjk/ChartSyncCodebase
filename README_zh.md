@@ -1,12 +1,19 @@
-# ChartSync
+<h1 align="center">ChartSync</h1>
 
-**ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing** 的官方代码。
+<div align="center">
 
-English version: [README.md](README.md)
+### A Benchmark for Visuo-Logical Cascading Chart Editing
 
-基准数据集：[Hugging Face 上的 JiakangYu/ChartSync](https://huggingface.co/datasets/JiakangYu/ChartSync)。
+[![arXiv 论文](https://img.shields.io/badge/Paper-arXiv-E44332?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2607.10301)
+[![Hugging Face 数据集](https://img.shields.io/badge/Dataset-Hugging%20Face-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/datasets/JiakangYu/ChartSync)
+[![Apache 2.0 许可证](https://img.shields.io/badge/License-Apache%202.0-35A653)](LICENSE)
 
+[English](README.md) &nbsp;·&nbsp;
 预印本：[ChartSync（arXiv:2607.10301）](https://arxiv.org/abs/2607.10301)。
+
+[![ChartSync 总览图，展示数据集、将第二季度数值由 40 改为 50 并同步调整柱高的任务，以及评测指标](assets/overview.png)](assets/overview.pdf)
+
+</div>
 
 ChartSync 用于评测图表图像编辑：既覆盖仅修改文本的编辑，也覆盖视觉—逻辑级联编辑（VLCE）。后者要求在修改文本数值时，同步修改相应图表的几何形状。发布的基准集包含 870 个经专家验证的三元组，覆盖九类图表：635 个纯文本样本和 235 个 VLCE 样本。
 

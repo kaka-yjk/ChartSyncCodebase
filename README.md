@@ -1,12 +1,19 @@
-# ChartSync
+<h1 align="center">ChartSync</h1>
 
-Official code for 《**ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing**》.
+<div align="center">
 
-中文版本：[README_zh.md](README_zh.md)
+### A Benchmark for Visuo-Logical Cascading Chart Editing
 
-Benchmark data: [JiakangYu/ChartSync on Hugging Face](https://huggingface.co/datasets/JiakangYu/ChartSync).
+[![Paper on arXiv](https://img.shields.io/badge/Paper-arXiv-E44332?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2607.10301)
+[![Dataset on Hugging Face](https://img.shields.io/badge/Dataset-Hugging%20Face-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/datasets/JiakangYu/ChartSync)
+[![Apache 2.0 License](https://img.shields.io/badge/License-Apache%202.0-35A653)](LICENSE)
 
+[简体中文](README_zh.md) &nbsp;·&nbsp;
 Preprint: [ChartSync (arXiv:2607.10301)](https://arxiv.org/abs/2607.10301).
+
+[![ChartSync overview showing the dataset, a Q2 bar chart edit from 40 to 50, and the evaluation metrics](assets/overview.png)](assets/overview.pdf)
+
+</div>
 
 ChartSync evaluates chart image editing under both text-only edits and visuo-logical cascading edits (VLCE), where a textual value change must be synchronized with the corresponding chart geometry. The released benchmark contains 870 expert-validated triplets across nine chart families: 635 text-only samples and 235 VLCE samples.
 
