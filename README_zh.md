@@ -292,6 +292,7 @@ python evaluate_chartsync_metrics.py \
   title={ChartSync: A Benchmark for Visuo-Logical Cascading Chart Editing},
   author={Yu, Jiakang and Chai, Yixuan and Wang, Tianci and Jin, Rihui and Xu, Guangkai and Deng, Hongtao and Zhu, Xun and Gao, Wang and Guo, Xinrun and Wu, Haipang},
   journal={arXiv preprint arXiv:2607.10301},
+  url={https://arxiv.org/abs/2607.10301},
   year={2026}
 }
 ```
