@@ -9,7 +9,8 @@
 [![Apache 2.0 License](https://img.shields.io/badge/License-Apache%202.0-35A653)](LICENSE)
 
 [简体中文](README_zh.md) &nbsp;·&nbsp;
-Preprint: [ChartSync (arXiv:2607.10301)](https://arxiv.org/abs/2607.10301).
+Preprint: [ChartSync (arXiv:2607.10301)](https://arxiv.org/abs/2607.10301) &nbsp;·&nbsp;
+Dataset: [Hugging Face](https://huggingface.co/datasets/JiakangYu/ChartSync)
 
 [![ChartSync overview showing the dataset, a Q2 bar chart edit from 40 to 50, and the evaluation metrics](assets/overview.png)](assets/overview.pdf)
 

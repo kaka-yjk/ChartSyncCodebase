@@ -9,7 +9,8 @@
 [![Apache 2.0 许可证](https://img.shields.io/badge/License-Apache%202.0-35A653)](LICENSE)
 
 [English](README.md) &nbsp;·&nbsp;
-预印本：[ChartSync（arXiv:2607.10301）](https://arxiv.org/abs/2607.10301)。
+预印本：[ChartSync（arXiv:2607.10301）](https://arxiv.org/abs/2607.10301) &nbsp;·&nbsp;
+数据集：[Hugging Face](https://huggingface.co/datasets/JiakangYu/ChartSync)
 
 [![ChartSync 总览图，展示数据集、将第二季度数值由 40 改为 50 并同步调整柱高的任务，以及评测指标](assets/overview.png)](assets/overview.pdf)
 
